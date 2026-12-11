@@ -1,40 +1,111 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation'; // IMPORT ROUTER BUAT LOGOUT
 import StatCard from '@/components/StatCard';
-import { getDashboardSummary, getMyEvents, deleteEventAction, updateSalesStatus } from '@/lib/api';
+import { getDashboardSummary, getChartData } from '@/lib/api';
 import { getToken } from '@/lib/auth';
-import { formatDate, formatPrice, statusBadge } from '@/lib/format';
+import { formatPrice } from '@/lib/format';
+import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+
+function formatCompactRupiah(value) {
+  const v = Number(value) || 0;
+  if (v >= 1_000_000_000) return `Rp${(v / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (v >= 1_000_000) return `Rp${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (v >= 1_000) return `Rp${(v / 1_000).toFixed(0)}K`;
+  return `Rp${v}`;
+}
+
+const COLORS = {
+  revenue: '#10b981',
+  orders: '#818cf8',
+  tickets: '#38bdf8',
+  sold: '#6366f1',
+  remaining: '#1e293b',
+  grid: '#1e293b',
+  axis: '#64748b',
+};
+
+const AXIS_PROPS = {
+  stroke: COLORS.axis,
+  fontSize: 12,
+  tickLine: false,
+  axisLine: false,
+};
+
+function ChartTooltip({ active, payload, label, currency = false }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-950/95 px-4 py-3 shadow-xl backdrop-blur">
+      <p className="mb-2 text-xs font-semibold text-slate-300">{label}</p>
+      <div className="space-y-1.5">
+        {payload.map((item) => (
+          <div key={item.dataKey} className="flex items-center justify-between gap-6 text-sm">
+            <span className="flex items-center gap-2 text-slate-400">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color || item.fill }} />
+              {item.name}
+            </span>
+            <span className="font-semibold text-white">{currency ? formatPrice(item.value) : Number(item.value).toLocaleString('id-ID')}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function renderLegend({ payload }) {
+  return (
+    <div className="mb-2 flex justify-end gap-4">
+      {payload.map((entry) => (
+        <span key={entry.value} className="flex items-center gap-2 text-xs text-slate-400">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+          {entry.value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ChartCard({ title, subtitle, loading, empty, className = '', children }) {
+  return (
+    <div className={`rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm ${className}`}>
+      <div className="mb-5">
+        <h3 className="font-display text-lg text-white">{title}</h3>
+        {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
+      </div>
+      <div className="h-72 w-full">
+        {loading ? (
+          <div className="h-full w-full animate-pulse rounded-xl bg-slate-800/50" />
+        ) : empty ? (
+          <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 text-center">
+            <p className="text-sm font-medium text-slate-400">No data yet</p>
+            <p className="mt-1 text-xs text-slate-600">Data will appear once there are transactions.</p>
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function OrganizerDashboard() {
-  const router = useRouter(); // INISIALISASI ROUTER
   const [summary, setSummary] = useState(null);
-  const [events, setEvents] = useState([]);
+  const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [busyId, setBusyId] = useState(null);
-  const [busySales, setBusySales] = useState(null);
-
-  // STATE UNTUK MODAL KONFIRMASI
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalConfig, setModalConfig] = useState({
-    title: '',
-    message: '',
-    action: null,
-    actionType: 'primary',
-  });
-
   async function loadData() {
     const token = getToken();
-    if (!token) return;
-
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
     try {
-      const [summaryRes, eventsRes] = await Promise.all([getDashboardSummary(token), getMyEvents(token)]);
+      const [summaryRes, chartRes] = await Promise.all([getDashboardSummary(token), getChartData(token)]);
       setSummary(summaryRes.data);
-      setEvents(eventsRes.data || []);
+      setChartData(chartRes.data || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -46,212 +117,98 @@ export default function OrganizerDashboard() {
     loadData();
   }, []);
 
-  // FUNGSI LOGOUT
-  function handleLogout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    router.push('/login');
-  }
+  const sold = Number(summary?.total_tickets_sold ?? 0);
+  const quota = Number(summary?.total_quota ?? 0);
+  const remaining = Math.max(quota - sold, 0);
+  const soldPercent = quota > 0 ? Math.round((sold / quota) * 100) : 0;
 
-  // Fungsi buka modal
-  function openConfirmModal(title, message, onConfirm, type = 'primary') {
-    setModalConfig({ title, message, action: onConfirm, actionType: type });
-    setModalOpen(true);
-  }
+  const donutData = [
+    { name: 'Sold', value: sold, color: COLORS.sold },
+    { name: 'Remaining', value: remaining, color: COLORS.remaining },
+  ];
 
-  // Fungsi eksekusi tombol modal
-  async function handleModalConfirm() {
-    if (modalConfig.action) {
-      await modalConfig.action();
-    }
-    setModalOpen(false);
-  }
+  const hasChartData = chartData.length > 0;
 
-  // --- FUNGSI HAPUS ---
-  function handleDeleteEvent(id) {
-    openConfirmModal(
-      'Hapus Event?',
-      'Data tiket dan transaksi terkait event ini akan hilang secara permanen. Lanjutkan?',
-      async () => {
-        const token = getToken();
-        setBusyId(id);
-        try {
-          await deleteEventAction(token, id);
-          setEvents((prev) => prev.filter((event) => event.id !== id));
-          const summaryRes = await getDashboardSummary(token);
-          setSummary(summaryRes.data);
-        } catch (err) {
-          alert(err?.message || 'Gagal menghapus event.');
-        } finally {
-          setBusyId(null);
-        }
-      },
-      'danger',
-    );
-  }
-
-  // --- FUNGSI BUKA/TUTUP PENJUALAN ---
-  function handleToggleSales(eventId, currentStatus) {
-    const newStatus = currentStatus === 'open' ? 'closed' : 'open';
-    const title = newStatus === 'open' ? 'Buka Penjualan?' : 'Tutup Penjualan?';
-    const msg = newStatus === 'open' ? 'Tiket untuk event ini akan bisa dibeli oleh user.' : 'User tidak akan bisa membeli tiket untuk event ini lagi.';
-
-    openConfirmModal(
-      title,
-      msg,
-      async () => {
-        const token = getToken();
-        setBusySales(eventId);
-        try {
-          await updateSalesStatus(token, eventId, newStatus);
-          setEvents((prev) => prev.map((ev) => (ev.id === eventId ? { ...ev, sales_status: newStatus } : ev)));
-        } catch (err) {
-          alert(err?.message || 'Gagal mengubah status penjualan.');
-        } finally {
-          setBusySales(null);
-        }
-      },
-      newStatus === 'open' ? 'primary' : 'warning',
-    );
-  }
-
-  // ==========================================
-  // RETURN MAIN CONTENT (TANPA DashboardShell)
-  // ==========================================
   return (
-    <main className="relative min-h-screen bg-slate-950 text-white selection:bg-indigo-500/30 overflow-x-hidden">
-      {/* BACKGROUND NEON GLOBAL */}
-      <div className="pointer-events-none fixed inset-0 z-0 flex justify-center">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f46e51a_1px,transparent_1px),linear-gradient(to_bottom,#4f46e51a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]"></div>
-        <div className="absolute -top-40 left-1/4 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[130px]" />
-        <div className="absolute bottom-0 right-1/4 h-[500px] w-[500px] translate-x-1/2 rounded-full bg-cyan-600/10 blur-[120px]" />
+    <>
+      <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="neon-text-biru text-sm font-medium uppercase tracking-widest text-indigo-400">Organizer Panel</p>
+          <h1 className="neon-text-biru mt-1 font-display text-3xl tracking-wide text-white">Performance Summary</h1>
+          <p className="mt-2 text-sm text-slate-400">Track your event ticket sales and revenue.</p>
+        </div>
+        <button
+          onClick={loadData}
+          disabled={loading}
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-5 py-2.5 text-sm font-bold text-indigo-300 transition hover:bg-indigo-500/20 disabled:opacity-50"
+        >
+          {loading ? 'Loading...' : 'Refresh Data'}
+        </button>
       </div>
 
-      <div className="relative z-10 mx-auto max-w-7xl px-6 pb-20 pt-10">
-        {/* HEADER HALAMAN DENGAN TOMBOL LOGOUT */}
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm text-indigo-400 font-medium uppercase tracking-widest neon-text-biru">Organizer Panel</p>
-            <h1 className="mt-1 font-display text-3xl tracking-wide text-white neon-text-biru">Ringkasan Event Kamu</h1>
-            <p className="mt-2 text-sm text-slate-400">Pantau performa penjualan tiket dari semua event yang kamu kelola.</p>
-          </div>
+      {error && <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-400">{error}</div>}
 
-          <button onClick={handleLogout} className="shrink-0 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-2.5 text-sm font-bold text-red-400 transition hover:bg-red-500/20">
-            Logout
-          </button>
-        </div>
-
-        {error && <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-400">{error}</div>}
-
-        {/* STATISTIK */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <StatCard value={loading ? '-' : (summary?.total_events ?? 0)} label="Total event" />
-          <StatCard value={loading ? '-' : `${summary?.total_tickets_sold ?? 0}/${summary?.total_quota ?? 0}`} label="Tiket terjual" />
-          <StatCard value={loading ? '-' : formatPrice(summary?.total_revenue)} label="Total pendapatan" />
-          <StatCard value={loading ? '-' : (summary?.pending_verification ?? 0)} label="Menunggu verifikasi" />
-        </div>
-
-        {/* LIST EVENT */}
-        <section className="mt-12">
-          <div className="flex items-end justify-between mb-4">
-            <div>
-              <h2 className="font-display text-xl tracking-wide text-white neon-text-biru">Event Saya</h2>
-              <span className="text-xs text-slate-400 mt-1 block">{events.length} event</span>
-            </div>
-            <Link href="/organizer/events/create" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500 hover:shadow-[0_0_15px_rgba(99,102,241,0.5)]">
-              + Buat Event Baru
-            </Link>
-          </div>
-
-          {loading ? (
-            <p className="mt-6 text-sm text-slate-500">Memuat...</p>
-          ) : events.length > 0 ? (
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {events.map((event) => {
-                const salesBadge = statusBadge(event.sales_status);
-                const approvalBadge = statusBadge(event.approval_status);
-                return (
-                  <div key={event.id} className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-sm transition hover:border-slate-700 hover:shadow-[0_0_20px_rgba(99,102,241,0.1)]">
-                    <div>
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-medium ${salesBadge.className}`}>Penjualan: {salesBadge.label}</span>
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-medium ${approvalBadge.className}`}>{approvalBadge.label}</span>
-                      </div>
-                      <h3 className="font-display text-lg tracking-wide text-white">{event.title}</h3>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {event.venue_name} &middot; {formatDate(event.event_date)}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 border-t border-slate-800 pt-4 space-y-2">
-                      <button
-                        onClick={() => handleToggleSales(event.id, event.sales_status)}
-                        disabled={busySales === event.id || event.approval_status !== 'approved'}
-                        className={`w-full rounded-lg py-2 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                          event.sales_status === 'open' ? 'bg-orange-500/10 text-orange-400 hover:bg-orange-500/20' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                        }`}
-                      >
-                        {busySales === event.id ? 'Memproses...' : event.approval_status !== 'approved' ? 'Tunggu ACC Admin' : event.sales_status === 'open' ? 'Tutup Penjualan' : 'Buka Penjualan'}
-                      </button>
-
-                      <div className="flex justify-between items-center gap-2">
-                        <button
-                          onClick={() => handleDeleteEvent(event.id)}
-                          disabled={busyId === event.id}
-                          className="w-1/2 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
-                        >
-                          {busyId === event.id ? 'Menghapus...' : 'Hapus'}
-                        </button>
-                        <Link href={`/organizer/events/edit/${event.id}`} className="w-1/2 text-center rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-700">
-                          Edit
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center">
-              <p className="text-sm text-slate-500">Kamu belum punya event. Buat event pertamamu untuk mulai jualan tiket.</p>
-            </div>
-          )}
-        </section>
+      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard value={loading ? '-' : (summary?.total_events ?? 0)} label="Total events" />
+        <StatCard value={loading ? '-' : `${sold}/${quota}`} label="Tickets sold" />
+        <StatCard value={loading ? '-' : formatPrice(summary?.total_revenue)} label="Ticket Revenue" />
+        <StatCard value={loading ? '-' : (summary?.pending_verification ?? 0)} label="Awaiting verification" />
       </div>
 
-      {/* =========================================================
-          MODAL KONFIRMASI UI
-      ========================================================= */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <h3 className="text-lg font-display text-white">{modalConfig.title}</h3>
-            <p className="mt-2 text-sm text-slate-400">{modalConfig.message}</p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <ChartCard title="Revenue Trend" subtitle="Last 6 months" loading={loading} empty={!hasChartData} className="lg:col-span-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={COLORS.revenue} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={COLORS.revenue} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
+              <XAxis dataKey="name" {...AXIS_PROPS} dy={8} />
+              <YAxis {...AXIS_PROPS} width={64} tickFormatter={formatCompactRupiah} />
+              <Tooltip content={<ChartTooltip currency />} cursor={{ stroke: '#475569', strokeDasharray: '4 4' }} />
+              <Area type="monotone" dataKey="pendapatan" name="Revenue" stroke={COLORS.revenue} strokeWidth={2.5} fill="url(#gradRevenue)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#0f172a' }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </ChartCard>
 
-            <div className="mt-6 flex justify-end gap-3">
-              <button onClick={() => setModalOpen(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white">
-                Batal
-              </button>
-              <button
-                onClick={handleModalConfirm}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition ${
-                  modalConfig.actionType === 'danger' ? 'bg-red-600 hover:bg-red-500' : modalConfig.actionType === 'warning' ? 'bg-orange-600 hover:bg-orange-500' : 'bg-indigo-600 hover:bg-indigo-500'
-                }`}
-              >
-                Ya, Lanjutkan
-              </button>
+        <ChartCard title="Ticket Capacity" subtitle="Sold compared to total quota" loading={loading} empty={quota === 0}>
+          <div className="relative h-full w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={donutData} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="90%" startAngle={90} endAngle={-270} paddingAngle={sold > 0 && remaining > 0 ? 3 : 0} stroke="none" cornerRadius={6}>
+                  {donutData.map((item) => (
+                    <Cell key={item.name} fill={item.color} />
+                  ))}
+                </Pie>
+                <Tooltip content={<ChartTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-display text-3xl text-white">{soldPercent}%</span>
+              <span className="text-xs text-slate-500">
+                {sold.toLocaleString('id-ID')} of {quota.toLocaleString('id-ID')}
+              </span>
             </div>
           </div>
-        </div>
-      )}
+        </ChartCard>
 
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        .neon-text-biru { text-shadow: 0 0 10px rgba(99,102,241,0.6); }
-      `,
-        }}
-      />
-    </main>
+        <ChartCard title="Order & Ticket Volume" subtitle="Comparison of orders and tickets sold per month" loading={loading} empty={!hasChartData} className="lg:col-span-3">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={6} barCategoryGap="25%">
+              <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
+              <XAxis dataKey="name" {...AXIS_PROPS} dy={8} />
+              <YAxis {...AXIS_PROPS} width={40} allowDecimals={false} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }} />
+              <Legend verticalAlign="top" content={renderLegend} />
+              <Bar dataKey="pesanan" name="Orders" fill={COLORS.orders} radius={[6, 6, 0, 0]} maxBarSize={36} />
+              <Bar dataKey="tiket" name="Tickets Sold" fill={COLORS.tickets} radius={[6, 6, 0, 0]} maxBarSize={36} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      </div>
+    </>
   );
 }

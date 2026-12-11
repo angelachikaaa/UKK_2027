@@ -24,15 +24,15 @@ export default function AdminCategoriesPage() {
   }, []);
 
   return (
-    <DashboardShell role="admin" title="Kategori Event" subtitle="Kelola kategori konser dan event ConcertGo">
+    <DashboardShell role="admin" title="Event Categories" subtitle="Manage ChiNauTIX concert and event categories">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">{categories.length} kategori</p>
+        <p className="text-sm text-slate-500">{categories.length} categories</p>
 
-        <button className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-500">+ Tambah Kategori</button>
+        <button className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-500">+ Add Category</button>
       </div>
 
       {loading ? (
-        <p className="mt-8 text-sm text-slate-500">Memuat kategori...</p>
+        <p className="mt-8 text-sm text-slate-500">Loading categories...</p>
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category) => (
@@ -41,12 +41,12 @@ export default function AdminCategoriesPage() {
 
               <h3 className="mt-5 font-display text-xl text-white">{category.name}</h3>
 
-              <p className="mt-2 text-sm leading-6 text-slate-500">{category.description || 'Tidak ada deskripsi.'}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{category.description || 'No description.'}</p>
 
               <div className="mt-5 flex gap-2">
                 <button className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Edit</button>
 
-                <button className="rounded-lg border border-red-500/20 px-3 py-2 text-xs text-red-400">Hapus</button>
+                <button className="rounded-lg border border-red-500/20 px-3 py-2 text-xs text-red-400">Delete</button>
               </div>
             </div>
           ))}

@@ -15,7 +15,7 @@ export default function AnimateOnScroll({ children, delay = 0 }) {
           }
         });
       },
-      { threshold: 0.1 }, // Muncul kalau udah 10% keliatan di layar
+      { threshold: 0.1 },
     );
 
     const currentRef = domRef.current;

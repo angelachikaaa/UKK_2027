@@ -7,17 +7,17 @@ import { getUser, getToken, clearSession } from '@/lib/auth';
 
 const NAV = {
   user: [
-    { href: '/user/dashboard', label: 'Beranda', icon: '⌂' },
-    { href: '/user/events', label: 'Jelajahi Event', icon: '◈' },
-    { href: '/user/orders', label: 'Pesanan Saya', icon: '▤' },
-    { href: '/user/tickets', label: 'Tiket Saya', icon: '▣' },
+    { href: '/user/dashboard', label: 'Home', icon: '⌂' },
+    { href: '/user/events', label: 'Browse Events', icon: '◈' },
+    { href: '/user/orders', label: 'My Orders', icon: '▤' },
+    { href: '/user/tickets', label: 'My Tickets', icon: '▣' },
   ],
-  organizer: [{ href: '/organizer/dashboard', label: 'Beranda', icon: '⌂' }],
-  admin: [{ href: '/admin/dashboard', label: 'Beranda', icon: '⌂' }],
+  organizer: [{ href: '/organizer/dashboard', label: 'Home', icon: '⌂' }],
+  admin: [{ href: '/admin/dashboard', label: 'Home', icon: '⌂' }],
 };
 
 const ROLE_LABEL = {
-  user: 'Akun Saya',
+  user: 'My Account',
   organizer: 'Organizer Panel',
   admin: 'Admin Panel',
 };
@@ -49,7 +49,7 @@ export default function DashboardShell({ role, eyebrow, title, subtitle, childre
   if (checking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950">
-        <p className="text-sm text-slate-500">Memuat...</p>
+        <p className="text-sm text-slate-500">Loading...</p>
       </div>
     );
   }
@@ -62,12 +62,12 @@ export default function DashboardShell({ role, eyebrow, title, subtitle, childre
       <aside className="border-b border-slate-800/70 bg-slate-900/40 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-6 py-5">
           <Link href="/" className="font-display text-xl tracking-wide text-white">
-            CONCERT<span className="text-indigo-400">GO</span>
+            ChiNau<span className="text-indigo-400">TIX</span>
           </Link>
           <span className="rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-indigo-300">{role}</span>
         </div>
 
-        <p className="hidden px-8 pb-2 pt-4 text-[10px] font-medium uppercase tracking-[0.25em] text-slate-600 lg:block">Menu Utama</p>
+        <p className="hidden px-8 pb-2 pt-4 text-[10px] font-medium uppercase tracking-[0.25em] text-slate-600 lg:block">Main Menu</p>
 
         <nav className="flex gap-2 overflow-x-auto px-6 pb-4 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-4 lg:pb-0">
           {links.map((item) => {
@@ -90,7 +90,7 @@ export default function DashboardShell({ role, eyebrow, title, subtitle, childre
             <p className="truncate text-sm font-medium text-white">{user?.name}</p>
             <p className="truncate text-xs text-slate-500">{user?.email}</p>
             <button onClick={handleLogout} className="mt-3 w-full rounded-lg border border-slate-700 py-2 text-xs font-medium text-slate-300 transition hover:border-red-500/40 hover:text-red-400">
-              Keluar
+              Log out
             </button>
           </div>
         </div>
@@ -106,7 +106,7 @@ export default function DashboardShell({ role, eyebrow, title, subtitle, childre
               {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
             </div>
             <button onClick={handleLogout} className="rounded-full border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 transition hover:border-red-500/40 hover:text-red-400 lg:hidden">
-              Keluar
+              Log out
             </button>
           </div>
         </header>

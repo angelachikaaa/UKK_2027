@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { getMyTickets } from '@/lib/api';
 import { getToken } from '@/lib/auth';
 import { formatDate, formatDateTime } from '@/lib/format';
+import { QRCodeSVG } from 'qrcode.react'; // Import QR Code
 
 const FILTERS = [
-  { key: 'all', label: 'Semua', match: () => true },
-  { key: 'active', label: 'Aktif', match: (t) => !t.is_used },
-  { key: 'used', label: 'Terpakai', match: (t) => !!t.is_used },
+  { key: 'all', label: 'All', match: () => true },
+  { key: 'active', label: 'Active', match: (t) => !t.is_used },
+  { key: 'used', label: 'Used', match: (t) => !!t.is_used },
 ];
 
 function chipClass(active) {
@@ -21,13 +22,14 @@ function chipClass(active) {
 function TicketCard({ group }) {
   const [copied, setCopied] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const firstTicket = group.tickets[0];
+  const [selectedTicket, setSelectedTicket] = useState(group.tickets[0]); // State for choosing which ticket to scan
+
   const totalQuantity = group.tickets.length;
   const usedCount = group.tickets.filter((t) => t.is_used).length;
   const allUsed = usedCount === totalQuantity;
 
   let badgeColor = 'text-indigo-300 border-indigo-500/30 bg-indigo-500/10';
-  if (firstTicket.ticket_category_name?.toLowerCase().includes('vip')) {
+  if (selectedTicket.ticket_category_name?.toLowerCase().includes('vip')) {
     badgeColor = 'text-amber-300 border-amber-500/30 bg-amber-500/10';
   }
 
@@ -44,30 +46,30 @@ function TicketCard({ group }) {
       className={`group relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/60 transition-all duration-300 backdrop-blur-sm ${allUsed ? 'opacity-60 grayscale-[50%]' : 'hover:-translate-y-1 hover:border-indigo-500/50 hover:shadow-[0_0_25px_rgba(99,102,241,0.15)]'}`}
     >
       <div className="relative h-40 w-full overflow-hidden bg-slate-800">
-        {firstTicket.poster_url ? (
-          <img src={firstTicket.poster_url} alt={firstTicket.event_title} className={`h-full w-full object-cover transition duration-700 ${allUsed ? '' : 'group-hover:scale-105'}`} />
+        {group.poster_url ? (
+          <img src={group.poster_url} alt={group.event_title} className={`h-full w-full object-cover transition duration-700 ${allUsed ? '' : 'group-hover:scale-105'}`} />
         ) : (
-          <div className="flex h-full w-full items-center justify-center font-display text-lg text-slate-600">{firstTicket.ticket_category_name}</div>
+          <div className="flex h-full w-full items-center justify-center font-display text-lg text-slate-600">{selectedTicket.ticket_category_name}</div>
         )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent" />
 
         <div className="absolute left-4 top-4 flex gap-2">
-          <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${badgeColor}`}>{firstTicket.ticket_category_name}</span>
-          <span className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">{totalQuantity} Tiket</span>
+          <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${badgeColor}`}>{selectedTicket.ticket_category_name}</span>
+          <span className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">{totalQuantity} Tickets</span>
         </div>
 
         <span
           className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md flex items-center gap-1.5 ${allUsed ? 'border-slate-600/40 bg-slate-950/80 text-slate-400' : 'border-emerald-500/40 bg-emerald-950/80 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]'}`}
         >
           {allUsed ? null : <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />}
-          {allUsed ? 'Semua Terpakai' : `${totalQuantity - usedCount} Aktif`}
+          {allUsed ? 'All Used' : `${totalQuantity - usedCount} Active`}
         </span>
       </div>
 
       <div className="px-6 pt-4 pb-2">
-        <h3 className="font-display text-xl leading-snug tracking-wide text-white line-clamp-1">{firstTicket.event_title}</h3>
-        <p className="mt-1 text-sm text-slate-400">{formatDate(firstTicket.event_date)}</p>
+        <h3 className="font-display text-xl leading-snug tracking-wide text-white line-clamp-1">{group.event_title}</h3>
+        <p className="mt-1 text-sm text-slate-400">{formatDate(group.event_date)}</p>
       </div>
 
       <div className="relative mt-2 mb-4">
@@ -78,43 +80,59 @@ function TicketCard({ group }) {
 
       <div className="px-6 pb-6">
         <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4">
+          <div className="flex flex-col items-center justify-center mb-4 bg-white p-4 rounded-xl shadow-[0_0_15px_rgba(255,255,255,0.1)]">
+            {selectedTicket.is_used ? (
+              <div className="text-center py-6">
+                <p className="text-red-500 font-bold text-lg">TICKET ALREADY USED</p>
+                <p className="text-slate-500 text-xs mt-1">{selectedTicket.used_at ? formatDateTime(selectedTicket.used_at) : ''}</p>
+              </div>
+            ) : (
+              <>
+                <QRCodeSVG value={selectedTicket.ticket_code} size={150} level="H" />
+                <p className="mt-3 text-[10px] font-medium text-slate-500 uppercase tracking-widest">Scan this QR code</p>
+              </>
+            )}
+          </div>
+
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-slate-500">Kode Utama ({totalQuantity} tiket)</p>
-              <p className={`mt-1 truncate font-mono text-lg font-bold tracking-wider ${allUsed ? 'text-slate-500' : 'text-indigo-300'}`}>
-                {firstTicket.ticket_code} {totalQuantity > 1 && <span className="text-sm text-slate-400">+{totalQuantity - 1} lainnya</span>}
-              </p>
+              <p className="text-[10px] font-medium uppercase tracking-widest text-slate-500">Ticket Code</p>
+              <p className={`mt-1 truncate font-mono text-lg font-bold tracking-wider ${selectedTicket.is_used ? 'text-slate-500 line-through' : 'text-indigo-300'}`}>{selectedTicket.ticket_code}</p>
             </div>
           </div>
 
           <div className="mt-4 flex gap-2">
             <button
-              onClick={() => copyCode(firstTicket.ticket_code)}
+              onClick={() => copyCode(selectedTicket.ticket_code)}
               className="flex-1 flex items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/10 py-2.5 text-xs font-bold text-indigo-300 transition hover:bg-indigo-500/20 hover:text-white"
             >
-              {copied ? 'Tersalin!' : 'Salin Kode Utama'}
+              {copied ? 'Copied!' : 'Copy Code'}
             </button>
             <button onClick={() => setIsExpanded(!isExpanded)} className="flex-1 flex items-center justify-center rounded-lg bg-slate-800 py-2.5 text-xs font-bold text-white transition hover:bg-slate-700">
-              {isExpanded ? 'Tutup Detail' : 'Lihat Semua Tiket'}
+              {isExpanded ? 'Hide Details' : `View All (${totalQuantity})`}
             </button>
           </div>
 
           {isExpanded && (
             <div className="mt-4 space-y-2 border-t border-slate-800 pt-4">
-              <p className="text-xs text-slate-400 mb-2">Daftar Kode Tiket:</p>
+              <p className="text-xs text-slate-400 mb-2">Select a ticket to view its QR:</p>
               {group.tickets.map((t, idx) => (
-                <div key={t.id} className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg p-3">
+                <div
+                  key={t.id}
+                  onClick={() => setSelectedTicket(t)}
+                  className={`cursor-pointer flex items-center justify-between border rounded-lg p-3 transition ${selectedTicket.id === t.id ? 'bg-indigo-500/10 border-indigo-500/50' : 'bg-slate-900 border-slate-800 hover:border-slate-600'}`}
+                >
                   <div>
-                    <p className="text-xs text-slate-500">Tiket ke-{idx + 1}</p>
+                    <p className="text-xs text-slate-500">Ticket #{idx + 1}</p>
                     <p className={`font-mono text-sm tracking-wider ${t.is_used ? 'text-slate-500 line-through' : 'text-indigo-300'}`}>{t.ticket_code}</p>
                   </div>
-                  <span className={`text-[10px] font-bold uppercase ${t.is_used ? 'text-red-400' : 'text-emerald-400'}`}>{t.is_used ? 'Terpakai' : 'Aktif'}</span>
+                  <span className={`text-[10px] font-bold uppercase ${t.is_used ? 'text-red-400' : 'text-emerald-400'}`}>{t.is_used ? 'Used' : 'Active'}</span>
                 </div>
               ))}
             </div>
           )}
 
-          {allUsed && <p className="mt-3 text-center text-xs font-medium text-slate-500">Semua tiket telah dipakai pada {firstTicket.used_at ? formatDateTime(firstTicket.used_at) : '-'}</p>}
+          {allUsed && <p className="mt-3 text-center text-xs font-medium text-slate-500">All tickets have been used.</p>}
         </div>
       </div>
     </div>
@@ -167,20 +185,20 @@ export default function UserTicketsPage() {
     <>
       <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm text-indigo-400 font-medium uppercase tracking-widest neon-text-biru">Akun Saya</p>
-          <h1 className="mt-1 font-display text-3xl tracking-wide text-white neon-text-biru">Tiket Saya</h1>
-          <p className="mt-2 text-sm text-slate-400">Tunjukkan kode e-tiket di pintu masuk venue.</p>
+          <p className="text-sm text-indigo-400 font-medium uppercase tracking-widest neon-text-biru">My Account</p>
+          <h1 className="mt-1 font-display text-3xl tracking-wide text-white neon-text-biru">My Tickets</h1>
+          <p className="mt-2 text-sm text-slate-400">Show your e-ticket QR code at the venue entrance.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setFilter('all')} className={chipClass(filter === 'all')}>
-            Semua <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{tickets.length}</span>
+            All <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{tickets.length}</span>
           </button>
           <button onClick={() => setFilter('active')} className={chipClass(filter === 'active')}>
-            Aktif <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{totalActive}</span>
+            Active <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{totalActive}</span>
           </button>
           <button onClick={() => setFilter('used')} className={chipClass(filter === 'used')}>
-            Terpakai <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{totalUsed}</span>
+            Used <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full px-2 text-[10px] bg-slate-800 text-slate-500">{totalUsed}</span>
           </button>
         </div>
       </div>
@@ -190,7 +208,7 @@ export default function UserTicketsPage() {
       {loading ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="animate-pulse rounded-3xl border border-slate-800 bg-slate-900/50 h-[400px]" />
+            <div key={i} className="animate-pulse rounded-3xl border border-slate-800 bg-slate-900/50 h-[450px]" />
           ))}
         </div>
       ) : filteredGroups.length > 0 ? (
@@ -206,12 +224,12 @@ export default function UserTicketsPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
             </svg>
           </div>
-          <h3 className="font-display text-xl text-white">Tidak Ada Tiket</h3>
-          <p className="mt-2 text-sm text-slate-400">{tickets.length === 0 ? 'Kamu belum punya e-tiket. Yuk cari konser pertamamu!' : 'Tidak ada tiket di kategori ini.'}</p>
+          <h3 className="font-display text-xl text-white">No Tickets</h3>
+          <p className="mt-2 text-sm text-slate-400">{tickets.length === 0 ? 'You don’t have any e-tickets yet. Find your first concert!' : 'No tickets in this category.'}</p>
 
           {tickets.length === 0 && (
             <Link href="/user/events" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.4)]">
-              Jelajahi Event
+              Browse Events
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>

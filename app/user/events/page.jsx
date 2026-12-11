@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import EventCard from '@/components/EventCard';
-import { getEvents, getCategories } from '@/lib/api';
+import { getEvents, getCategories, getFavorites, addFavorite, removeFavorite } from '@/lib/api';
+import { getToken } from '@/lib/auth';
 
 function chipClass(active) {
   return `rounded-full border px-4 py-2 text-xs font-medium transition ${
@@ -18,12 +19,49 @@ export default function UserEventsPage() {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [favoriteBusyId, setFavoriteBusyId] = useState(null);
 
   useEffect(() => {
     getCategories()
       .then((res) => setCategories(res.data || []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+    getFavorites(token)
+      .then((res) => setFavoriteIds((res.data || []).map((event) => event.id)))
+      .catch(() => {});
+  }, []);
+
+  const toggleFavorite = useCallback(
+    async (event) => {
+      const token = getToken();
+      if (!token) {
+        setError('Please log in to save favorite events.');
+        return;
+      }
+
+      setFavoriteBusyId(event.id);
+      setError('');
+      try {
+        if (favoriteIds.includes(event.id)) {
+          await removeFavorite(token, event.id);
+          setFavoriteIds((ids) => ids.filter((id) => id !== event.id));
+        } else {
+          await addFavorite(token, event.id);
+          setFavoriteIds((ids) => [...ids, event.id]);
+        }
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setFavoriteBusyId(null);
+      }
+    },
+    [favoriteIds],
+  );
 
   useEffect(() => {
     setLoading(true);
@@ -46,14 +84,12 @@ export default function UserEventsPage() {
 
   return (
     <>
-      {/* HEADER */}
       <div className="mb-10">
-        <p className="text-sm text-indigo-400 font-medium uppercase tracking-widest neon-text-biru">Akun Saya</p>
-        <h1 className="mt-1 font-display text-3xl tracking-wide text-white neon-text-biru">Jelajahi Event</h1>
-        <p className="mt-2 text-sm text-slate-400">Temukan konser dan festival yang ingin kamu datangi.</p>
+        <p className="text-sm text-indigo-400 font-medium uppercase tracking-widest neon-text-biru">My Account</p>
+        <h1 className="mt-1 font-display text-3xl tracking-wide text-white neon-text-biru">Browse Events</h1>
+        <p className="mt-2 text-sm text-slate-400">Find concerts and festivals you want to attend.</p>
       </div>
 
-      {/* SEARCH BAR */}
       <div className="flex max-w-xl items-center rounded-2xl border border-indigo-500/30 bg-slate-900/50 p-2 backdrop-blur-md shadow-[0_0_15px_rgba(99,102,241,0.1)]">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -61,18 +97,23 @@ export default function UserEventsPage() {
             <path d="m20 20-4-4" />
           </svg>
         </div>
-        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari judul konser..." className="min-w-0 flex-1 bg-transparent px-3 text-sm text-white outline-none placeholder:text-slate-500" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search concert titles or artist names..."
+          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-white outline-none placeholder:text-slate-500"
+        />
         {search && (
           <button onClick={() => setSearch('')} className="px-3 text-xs text-indigo-400 transition hover:text-white">
-            Hapus
+            Clear
           </button>
         )}
       </div>
 
-      {/* FILTER */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <button onClick={() => setCategoryId('')} className={chipClass(categoryId === '')}>
-          Semua
+          All
         </button>
         {categories.map((cat) => (
           <button key={cat.id} onClick={() => setCategoryId(String(cat.id))} className={chipClass(categoryId === String(cat.id))}>
@@ -81,16 +122,15 @@ export default function UserEventsPage() {
         ))}
         <span className="mx-1 hidden h-5 w-px bg-slate-800 sm:block" />
         <button onClick={() => setOnlyOpen(!onlyOpen)} className={chipClass(onlyOpen)}>
-          Penjualan dibuka
+          Sales open
         </button>
       </div>
 
       {error && <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-400">{error}</div>}
 
-      {/* HASIL */}
       <div className="mt-8 flex items-end justify-between">
-        <h2 className="font-display text-xl tracking-wide text-white neon-text-biru">Hasil Pencarian</h2>
-        {!loading && <span className="text-xs text-slate-500">{events.length} event ditemukan</span>}
+        <h2 className="font-display text-xl tracking-wide text-white neon-text-biru">Search Results</h2>
+        {!loading && <span className="text-xs text-slate-500">{events.length} events found</span>}
       </div>
 
       {loading && events.length === 0 ? (
@@ -108,13 +148,13 @@ export default function UserEventsPage() {
       ) : events.length > 0 ? (
         <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {events.map((event) => (
-            <EventCard key={event.id} event={event} />
+            <EventCard key={event.id} event={event} from="jelajahi" isFavorite={favoriteIds.includes(event.id)} favoriteBusy={favoriteBusyId === event.id} onToggleFavorite={toggleFavorite} />
           ))}
         </div>
       ) : (
         <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-14 text-center">
-          <p className="text-sm text-slate-400">Tidak ada event yang cocok dengan filter kamu.</p>
-          <p className="mt-1 text-xs text-slate-600">Coba ubah kata kunci atau pilih kategori lain.</p>
+          <p className="text-sm text-slate-400">No events match your filters.</p>
+          <p className="mt-1 text-xs text-slate-600">Try a different keyword or choose another category.</p>
         </div>
       )}
 

@@ -31,25 +31,23 @@ export default function UserDashboard() {
   const activeTickets = tickets.filter((t) => !t.is_used);
 
   return (
-    <DashboardShell role="user" title="Halo, selamat datang kembali" subtitle="Ringkasan tiket dan pesananmu">
+    <DashboardShell role="user" title="Hello, welcome back" subtitle="Your tickets and orders at a glance">
       {error && <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-5 py-4 text-sm text-red-400">{error}</div>}
 
-      {/* Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard icon="🎫" value={loading ? '-' : activeTickets.length} label="E-Tiket aktif" />
-        <StatCard icon="🧾" value={loading ? '-' : orders.length} label="Total pesanan" />
-        <StatCard icon="⏳" value={loading ? '-' : pendingOrders.length} label="Menunggu pembayaran" />
+        <StatCard icon="🎫" value={loading ? '-' : activeTickets.length} label="Active e-tickets" />
+        <StatCard icon="🧾" value={loading ? '-' : orders.length} label="Total orders" />
+        <StatCard icon="⏳" value={loading ? '-' : pendingOrders.length} label="Awaiting payment" />
       </div>
 
-      {/* E-Tiket */}
       <section className="mt-10">
         <div className="flex items-end justify-between">
-          <h2 className="font-display text-xl tracking-wide text-white">E-Tiket Saya</h2>
-          <span className="text-xs text-slate-500">{tickets.length} tiket</span>
+          <h2 className="font-display text-xl tracking-wide text-white">My E-Tickets</h2>
+          <span className="text-xs text-slate-500">{tickets.length} tickets</span>
         </div>
 
         {loading ? (
-          <p className="mt-6 text-sm text-slate-500">Memuat...</p>
+          <p className="mt-6 text-sm text-slate-500">Loading...</p>
         ) : tickets.length > 0 ? (
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {tickets.slice(0, 6).map((ticket) => (
@@ -60,7 +58,7 @@ export default function UserDashboard() {
                     <h3 className="mt-1 font-display text-lg tracking-wide text-white">{ticket.event_title}</h3>
                   </div>
                   <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-medium ${ticket.is_used ? 'border-slate-600/30 bg-slate-500/10 text-slate-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}>
-                    {ticket.is_used ? 'Terpakai' : 'Aktif'}
+                    {ticket.is_used ? 'Used' : 'Active'}
                   </span>
                 </div>
                 <p className="mt-3 text-xs text-slate-500">{formatDate(ticket.event_date)}</p>
@@ -75,29 +73,28 @@ export default function UserDashboard() {
           </div>
         ) : (
           <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center">
-            <p className="text-sm text-slate-500">Kamu belum punya e-tiket.</p>
+            <p className="text-sm text-slate-500">You don&apos;t have any e-tickets yet.</p>
             <Link href="/" className="mt-4 inline-block rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500">
-              Jelajahi Event
+              Browse Events
             </Link>
           </div>
         )}
       </section>
 
-      {/* Pesanan */}
       <section className="mt-10">
         <div className="flex items-end justify-between">
-          <h2 className="font-display text-xl tracking-wide text-white">Pesanan Terbaru</h2>
-          <span className="text-xs text-slate-500">{orders.length} pesanan</span>
+          <h2 className="font-display text-xl tracking-wide text-white">Recent Orders</h2>
+          <span className="text-xs text-slate-500">{orders.length} orders</span>
         </div>
 
         {loading ? (
-          <p className="mt-6 text-sm text-slate-500">Memuat...</p>
+          <p className="mt-6 text-sm text-slate-500">Loading...</p>
         ) : orders.length > 0 ? (
           <div className="mt-4 overflow-hidden rounded-2xl border border-slate-800">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-900/70 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Kode</th>
+                  <th className="px-5 py-3 font-medium">Code</th>
                   <th className="px-5 py-3 font-medium">Event</th>
                   <th className="px-5 py-3 font-medium">Total</th>
                   <th className="px-5 py-3 font-medium">Status</th>
@@ -122,7 +119,7 @@ export default function UserDashboard() {
           </div>
         ) : (
           <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center">
-            <p className="text-sm text-slate-500">Belum ada pesanan.</p>
+            <p className="text-sm text-slate-500">No orders yet.</p>
           </div>
         )}
       </section>
